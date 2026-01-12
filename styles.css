@@ -69,7 +69,27 @@ body {
 }
 
 #rangeRow {
-  grid-template-columns: 120px 1fr 80px 1fr;
+  grid-template-columns: 90px 1fr;
+  grid-template-areas:
+    "startLabel startInput"
+    "endLabel endInput";
+  row-gap: 8px;
+}
+
+#rangeRow label[for="rangeStart"] {
+  grid-area: startLabel;
+}
+
+#rangeRow #rangeStart {
+  grid-area: startInput;
+}
+
+#rangeRow label[for="rangeEnd"] {
+  grid-area: endLabel;
+}
+
+#rangeRow #rangeEnd {
+  grid-area: endInput;
 }
 
 label {
