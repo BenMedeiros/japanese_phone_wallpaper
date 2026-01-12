@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Japanese Wallpaper Generator</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <h1>Japanese Phone Wallpaper</h1>
+        <p class="sub">Generate PNG pages of N4 vocabulary (Kanji / Kana / Meaning).</p>
+      </header>
+
+      <main class="main">
+        <section class="panel">
+          <h2>Words</h2>
+          <div class="row">
+            <label for="wordsPerPage">Words per page</label>
+            <input id="wordsPerPage" type="number" min="1" max="200" step="1" value="24" />
+          </div>
+          <div class="row">
+            <div class="muted">Total words: <span id="totalWords">–</span></div>
+            <div class="muted">Total pages: <span id="totalPages">–</span></div>
+          </div>
+
+          <h2>Pages to generate</h2>
+          <div class="row">
+            <label for="pageMode">Mode</label>
+            <select id="pageMode">
+              <option value="single">Single page</option>
+              <option value="range">Range</option>
+              <option value="all">All pages</option>
+            </select>
+          </div>
+
+          <div class="row" id="singleRow">
+            <label for="singlePage">Page #</label>
+            <input id="singlePage" type="number" min="1" step="1" value="1" />
+          </div>
+
+          <div class="row" id="rangeRow" style="display:none;">
+            <label for="rangeStart">Start</label>
+            <input id="rangeStart" type="number" min="1" step="1" value="1" />
+            <label for="rangeEnd">End</label>
+            <input id="rangeEnd" type="number" min="1" step="1" value="1" />
+          </div>
+
+          <div class="actions">
+            <button id="previewBtn" class="secondary">Preview</button>
+            <button id="downloadBtn" class="primary">Download PNG(s)</button>
+          </div>
+
+          <div class="note" id="status">Loading…</div>
+        </section>
+
+        <section class="panel">
+          <h2>Template</h2>
+          <div class="row">
+            <label for="templateSelect">Template</label>
+            <select id="templateSelect"></select>
+          </div>
+
+          <div class="actions">
+            <button id="newTemplateBtn" class="secondary">New</button>
+            <button id="saveTemplateBtn" class="secondary">Save</button>
+            <button id="deleteTemplateBtn" class="danger">Delete</button>
+          </div>
+
+          <div class="grid">
+            <div class="row">
+              <label for="tplWidth">Width (px)</label>
+              <input id="tplWidth" type="number" min="320" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplHeight">Height (px)</label>
+              <input id="tplHeight" type="number" min="320" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplMargin">Margin (px)</label>
+              <input id="tplMargin" type="number" min="0" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplColumnGap">Column gap (px)</label>
+              <input id="tplColumnGap" type="number" min="0" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplRowHeight">Row height (px)</label>
+              <input id="tplRowHeight" type="number" min="12" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplCellPad">Cell padding (px)</label>
+              <input id="tplCellPad" type="number" min="0" step="1" />
+            </div>
+
+            <div class="row">
+              <label for="tplFontFamily">Font family</label>
+              <input id="tplFontFamily" type="text" placeholder="system-ui, sans-serif" />
+            </div>
+
+            <div class="row">
+              <label for="tplKanjiSize">Kanji size (px)</label>
+              <input id="tplKanjiSize" type="number" min="8" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplKanaSize">Kana size (px)</label>
+              <input id="tplKanaSize" type="number" min="8" step="1" />
+            </div>
+            <div class="row">
+              <label for="tplMeaningSize">Meaning size (px)</label>
+              <input id="tplMeaningSize" type="number" min="8" step="1" />
+            </div>
+
+            <div class="row">
+              <label for="tplBg">Background</label>
+              <input id="tplBg" type="color" />
+            </div>
+            <div class="row">
+              <label for="tplFg">Text color</label>
+              <input id="tplFg" type="color" />
+            </div>
+            <div class="row">
+              <label for="tplGrid">Grid color</label>
+              <input id="tplGrid" type="color" />
+            </div>
+            <div class="row">
+              <label for="tplShowGrid">Show grid</label>
+              <input id="tplShowGrid" type="checkbox" />
+            </div>
+          </div>
+        </section>
+
+        <section class="panel preview">
+          <h2>Preview</h2>
+          <canvas id="canvas" width="1080" height="2400"></canvas>
+          <div class="muted small">
+            Preview shows the first selected page.
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <div class="muted small">
+          Tip: GitHub Pages needs this repo published as a static site.
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
