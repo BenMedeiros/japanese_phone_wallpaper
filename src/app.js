@@ -395,11 +395,14 @@ function parseSelectedPages(totalPages) {
     return Array.from({ length: totalPages }, (_, i) => i + 1);
   }
   if (mode === 'single') {
-    const p = clampInt($('singlePage').value, 1, totalPages);
+    const raw = String($('singlePage').value ?? '').trim();
+    const p = raw === '' ? 1 : clampInt(raw, 1, totalPages);
     return [p];
   }
-  const start = clampInt($('rangeStart').value, 1, totalPages);
-  const end = clampInt($('rangeEnd').value, 1, totalPages);
+  const startRaw = String($('rangeStart').value ?? '').trim();
+  const endRaw = String($('rangeEnd').value ?? '').trim();
+  const start = startRaw === '' ? 1 : clampInt(startRaw, 1, totalPages);
+  const end = endRaw === '' ? start : clampInt(endRaw, 1, totalPages);
   const s = Math.min(start, end);
   const e = Math.max(start, end);
   const pages = [];
@@ -488,13 +491,27 @@ function main() {
     $('rangeStart').max = String(totalPages);
     $('rangeEnd').max = String(totalPages);
 
-    const sp = clampInt($('singlePage').value, 1, totalPages);
-    $('singlePage').value = String(sp);
+    // Don't force values while the user is actively editing (mobile keyboards
+    // often need the field to become temporarily empty).
+    const active = document.activeElement;
 
-    const rs = clampInt($('rangeStart').value, 1, totalPages);
-    const re = clampInt($('rangeEnd').value, 1, totalPages);
-    $('rangeStart').value = String(rs);
-    $('rangeEnd').value = String(re);
+    const singleEl = $('singlePage');
+    if (active !== singleEl) {
+      const raw = String(singleEl.value ?? '').trim();
+      if (raw !== '') singleEl.value = String(clampInt(raw, 1, totalPages));
+    }
+
+    const rangeStartEl = $('rangeStart');
+    if (active !== rangeStartEl) {
+      const raw = String(rangeStartEl.value ?? '').trim();
+      if (raw !== '') rangeStartEl.value = String(clampInt(raw, 1, totalPages));
+    }
+
+    const rangeEndEl = $('rangeEnd');
+    if (active !== rangeEndEl) {
+      const raw = String(rangeEndEl.value ?? '').trim();
+      if (raw !== '') rangeEndEl.value = String(clampInt(raw, 1, totalPages));
+    }
 
     return { wpp, totalPages };
   }
@@ -579,6 +596,11 @@ function main() {
 
   for (const id of ['singlePage', 'rangeStart', 'rangeEnd']) {
     $(id).addEventListener('input', () => {
+      refreshPaginationLabels();
+      renderFirstSelectedPreview();
+    });
+
+    $(id).addEventListener('blur', () => {
       refreshPaginationLabels();
       renderFirstSelectedPreview();
     });
