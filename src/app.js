@@ -5,6 +5,7 @@ const STORAGE_KEY = 'jpWallpaperTemplates_v1';
 /** @typedef {{
  *  id: string,
  *  name: string,
+ *  printStyle: 'grid' | 'inlineRuby',
  *  width: number,
  *  height: number,
  *  margin: number,
@@ -38,6 +39,27 @@ function makeId() {
   return `tpl_${Math.random().toString(16).slice(2)}_${Date.now().toString(16)}`;
 }
 
+/** @param {any} v @returns {'grid' | 'inlineRuby'} */
+function normalizePrintStyle(v) {
+  return v === 'inlineRuby' ? 'inlineRuby' : 'grid';
+}
+
+/** @param {any} t @returns {Template | null} */
+function normalizeTemplate(t) {
+  if (!t || typeof t !== 'object') return null;
+  if (!t.id || !t.name) return null;
+
+  // Keep existing stored fields, but ensure new/required fields exist.
+  return {
+    ...t,
+    printStyle: normalizePrintStyle(t.printStyle),
+    columnPercents: Array.isArray(t.columnPercents) && t.columnPercents.length === 3
+      ? /** @type {[number, number, number]} */ (t.columnPercents)
+      : [0.28, 0.28, 0.44],
+    showGrid: Boolean(t.showGrid),
+  };
+}
+
 /** @returns {Template[]} */
 function defaultTemplates() {
   return [
@@ -45,6 +67,7 @@ function defaultTemplates() {
     {
       id: 'default_samsung_s20_ultra_dark_1440x3200',
       name: 'Samsung S20 Ultra Dark (1440×3200)',
+      printStyle: 'grid',
       width: 1440,
       height: 3200,
       margin: 96,
@@ -64,6 +87,7 @@ function defaultTemplates() {
      {
       id: 'default_phone_dark_1080x2400',
       name: 'Phone Dark (1080×2400)',
+      printStyle: 'grid',
       width: 1080,
       height: 2400,
       margin: 60,
@@ -83,6 +107,7 @@ function defaultTemplates() {
     {
       id: 'default_phone_light_1170x2532',
       name: 'Phone Light (1170×2532)',
+      printStyle: 'grid',
       width: 1170,
       height: 2532,
       margin: 64,
@@ -112,7 +137,9 @@ function loadTemplates() {
     const customs = Array.isArray(parsed) ? parsed : [];
     return {
       defaults,
-      customs: customs.filter((t) => t && typeof t === 'object' && t.id && t.name),
+      customs: customs
+        .map((t) => normalizeTemplate(t))
+        .filter((t) => t !== null),
     };
   } catch {
     return { defaults, customs: [] };
@@ -185,12 +212,107 @@ function wrapText(ctx, text, maxWidth, maxLines) {
 }
 
 /**
+ * Inline "furigana above word" renderer.
+ * Layout: words flow left-to-right and wrap; no grid; meaning is omitted.
+ *
  * @param {HTMLCanvasElement} canvas
  * @param {Template} tpl
  * @param {Word[]} pageWords
  * @param {number} pageIndexZeroBased
  */
-function renderPage(canvas, tpl, pageWords, pageIndexZeroBased) {
+function renderPageInlineRuby(canvas, tpl, pageWords, pageIndexZeroBased) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context not available');
+
+  canvas.width = tpl.width;
+  canvas.height = tpl.height;
+
+  ctx.fillStyle = tpl.backgroundColor;
+  ctx.fillRect(0, 0, tpl.width, tpl.height);
+
+  const margin = tpl.margin;
+  const innerX = margin;
+  const innerY = margin;
+  const innerW = tpl.width - margin * 2;
+  const innerH = tpl.height - margin * 2;
+
+  const gap = Math.max(6, tpl.columnGap);
+  const mainSize = tpl.kanjiSize;
+  const rubySize = Math.max(8, Math.round(tpl.kanaSize * 0.7));
+  const minLineH = Math.round(mainSize * 1.35 + rubySize * 1.2);
+  const lineH = Math.max(12, tpl.rowHeight, minLineH);
+
+  ctx.fillStyle = tpl.textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  let x = innerX;
+  let y = innerY;
+
+  for (const w of pageWords) {
+    const base = String(w.kanji || w.kana || '').trim();
+    if (!base) continue;
+    const ruby = w.kanji && w.kana && w.kanji !== w.kana ? String(w.kana) : '';
+
+    setFont(ctx, mainSize, tpl.fontFamily);
+    const mainW = ctx.measureText(base).width;
+
+    let rubyW = 0;
+    if (ruby) {
+      setFont(ctx, rubySize, tpl.fontFamily);
+      rubyW = ctx.measureText(ruby).width;
+    }
+
+    const boxW = Math.ceil(Math.max(mainW, rubyW));
+    const nextX = x + boxW;
+
+    if (nextX > innerX + innerW) {
+      x = innerX;
+      y += lineH;
+      if (y + lineH > innerY + innerH) break;
+    }
+
+    const centerX = x + boxW / 2;
+
+    if (ruby) {
+      const rubyGap = Math.max(4, Math.round(rubySize * 0.35));
+      const mainBaseline = y + lineH * 0.84;
+      const rubyBaseline = mainBaseline - mainSize - rubyGap;
+
+      setFont(ctx, rubySize, tpl.fontFamily);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(ruby, centerX, rubyBaseline);
+
+      setFont(ctx, mainSize, tpl.fontFamily);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(base, centerX, mainBaseline);
+    } else {
+      const mainBaseline = y + lineH * 0.80;
+      setFont(ctx, mainSize, tpl.fontFamily);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(base, centerX, mainBaseline);
+    }
+
+    x += boxW + gap;
+  }
+
+  // Page marker
+  ctx.fillStyle = tpl.textColor;
+  setFont(ctx, Math.max(14, Math.round(tpl.kanaSize * 0.8)), tpl.fontFamily);
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = 0.6;
+  ctx.fillText(`Page ${pageIndexZeroBased + 1}`, innerX, tpl.height - margin / 2);
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Existing grid renderer (Kanji / Kana / Meaning).
+ * @param {HTMLCanvasElement} canvas
+ * @param {Template} tpl
+ * @param {Word[]} pageWords
+ * @param {number} pageIndexZeroBased
+ */
+function renderPageGrid(canvas, tpl, pageWords, pageIndexZeroBased) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context not available');
 
@@ -224,8 +346,6 @@ function renderPage(canvas, tpl, pageWords, pageIndexZeroBased) {
   const maxRows = Math.floor(innerH / rowH);
   const rowsToDraw = Math.min(maxRows, pageWords.length);
 
-  const kanjiLineH = Math.round(tpl.kanjiSize * 1.15);
-  const kanaLineH = Math.round(tpl.kanaSize * 1.2);
   const meaningLineH = Math.round(tpl.meaningSize * 1.25);
 
   for (let i = 0; i < rowsToDraw; i++) {
@@ -236,6 +356,7 @@ function renderPage(canvas, tpl, pageWords, pageIndexZeroBased) {
     // Kanji
     setFont(ctx, tpl.kanjiSize, tpl.fontFamily);
     const kanji = w.kanji || '';
+    ctx.textAlign = 'left';
     ctx.fillText(kanji, col1X + cellPad, yMid);
 
     // Kana
@@ -289,12 +410,28 @@ function renderPage(canvas, tpl, pageWords, pageIndexZeroBased) {
     ctx.strokeRect(innerX, innerY, innerW, rowsToDraw * rowH);
   }
 
-  // Light page marker (not a separate UI feature; helps user keep exports ordered)
+  // Light page marker
   ctx.fillStyle = tpl.textColor;
   setFont(ctx, Math.max(14, Math.round(tpl.meaningSize * 0.8)), tpl.fontFamily);
+  ctx.textAlign = 'left';
   ctx.globalAlpha = 0.6;
   ctx.fillText(`Page ${pageIndexZeroBased + 1}`, innerX, tpl.height - margin / 2);
   ctx.globalAlpha = 1;
+}
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {Template} tpl
+ * @param {Word[]} pageWords
+ * @param {number} pageIndexZeroBased
+ */
+function renderPage(canvas, tpl, pageWords, pageIndexZeroBased) {
+  const style = normalizePrintStyle(tpl.printStyle);
+  if (style === 'inlineRuby') {
+    renderPageInlineRuby(canvas, tpl, pageWords, pageIndexZeroBased);
+  } else {
+    renderPageGrid(canvas, tpl, pageWords, pageIndexZeroBased);
+  }
 }
 
 /** @param {string} dataUrl */
@@ -330,6 +467,7 @@ function maxRowsForTemplate(tpl) {
 
 /** @returns {Template} */
 function readTemplateForm(current) {
+  const printStyle = normalizePrintStyle($('tplPrintStyle').value);
   const width = clampInt($('tplWidth').value, 320, 8000);
   const height = clampInt($('tplHeight').value, 320, 8000);
   const margin = clampInt($('tplMargin').value, 0, 2000);
@@ -346,10 +484,11 @@ function readTemplateForm(current) {
   const backgroundColor = normalizeHexColor($('tplBg').value, current.backgroundColor);
   const textColor = normalizeHexColor($('tplFg').value, current.textColor);
   const gridColor = normalizeHexColor($('tplGrid').value, current.gridColor);
-  const showGrid = Boolean($('tplShowGrid').checked);
+  const showGrid = printStyle === 'inlineRuby' ? false : Boolean($('tplShowGrid').checked);
 
   return {
     ...current,
+    printStyle,
     width,
     height,
     margin,
@@ -369,6 +508,7 @@ function readTemplateForm(current) {
 
 /** @param {Template} tpl */
 function writeTemplateForm(tpl) {
+  $('tplPrintStyle').value = normalizePrintStyle(tpl.printStyle);
   $('tplWidth').value = String(tpl.width);
   $('tplHeight').value = String(tpl.height);
   $('tplMargin').value = String(tpl.margin);
@@ -383,6 +523,18 @@ function writeTemplateForm(tpl) {
   $('tplFg').value = tpl.textColor;
   $('tplGrid').value = tpl.gridColor;
   $('tplShowGrid').checked = Boolean(tpl.showGrid);
+}
+
+/** @param {Template} tpl */
+function applyTemplateUiForStyle(tpl) {
+  const style = normalizePrintStyle(tpl.printStyle);
+  const isInline = style === 'inlineRuby';
+
+  // Inline style never draws a grid, and doesn't use "meaning".
+  $('tplShowGrid').disabled = isInline;
+  $('tplGrid').disabled = isInline;
+  $('tplMeaningSize').disabled = isInline;
+  if (isInline) $('tplShowGrid').checked = false;
 }
 
 function setStatus(msg) {
@@ -469,11 +621,14 @@ function main() {
     selectedTemplate = tpl;
     if (!tpl) return;
     writeTemplateForm(tpl);
+    applyTemplateUiForStyle(tpl);
 
-    // Keep pagination consistent with the template's row capacity.
-    // Users can still override this afterwards.
-    const capacity = maxRowsForTemplate(tpl);
-    $('wordsPerPage').value = String(capacity);
+    // Keep pagination consistent with the template's row capacity for grid style.
+    // Inline style doesn't have a fixed "rows => words" capacity.
+    if (normalizePrintStyle(tpl.printStyle) === 'grid') {
+      const capacity = maxRowsForTemplate(tpl);
+      $('wordsPerPage').value = String(capacity);
+    }
 
     $('deleteTemplateBtn').disabled = !isCustomId(tpl.id);
     $('saveTemplateBtn').disabled = false;
@@ -562,6 +717,7 @@ function main() {
   });
 
   for (const id of [
+    'tplPrintStyle',
     'tplWidth',
     'tplHeight',
     'tplMargin',
@@ -580,6 +736,7 @@ function main() {
     $(id).addEventListener('input', () => {
       if (!selectedTemplate) return;
       selectedTemplate = readTemplateForm(selectedTemplate);
+      applyTemplateUiForStyle(selectedTemplate);
       renderFirstSelectedPreview();
     });
   }
